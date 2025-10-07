@@ -76,7 +76,7 @@
     </div>
 
     <script>
-        const targetUrl = 'https://testsail-50034355984.development.catalystappsail.in';
+        const targetUrl = '';
         
         function updateStatus(message, type = 'info') {
             const statusDiv = document.getElementById('status');
@@ -95,50 +95,92 @@
             
             updateStatus('Making GET request...', 'info');
             
-            try {
-                const response = await fetch(targetUrl, {
-                    method: 'GET',
-                    mode: 'cors',
-                    headers: {
-                        'Accept': 'application/json, text/plain, */*',
-                        'Content-Type': 'application/json'
+            // Test multiple approaches
+            const tests = [
+                {
+                    name: 'Standard CORS request',
+                    options: {
+                        method: 'GET',
+                        mode: 'cors',
+                        headers: {
+                            'Accept': 'application/json, text/plain, */*'
+                        }
                     }
-                });
-                
-                if (response.ok) {
-                    const text = await response.text();
-                    updateStatus('✅ Request successful!', 'success');
-                    updateResponse(`Status: ${response.status} ${response.statusText}\n\nResponse:\n${text}`);
-                } else {
-                    updateStatus(`❌ Request failed with status: ${response.status}`, 'error');
-                    updateResponse(`Status: ${response.status} ${response.statusText}\n\nResponse:\n${await response.text()}`);
+                },
+                {
+                    name: 'No-cors request (limited response)',
+                    options: {
+                        method: 'GET',
+                        mode: 'no-cors'
+                    }
+                },
+                {
+                    name: 'Simple request (no custom headers)',
+                    options: {
+                        method: 'GET',
+                        mode: 'cors'
+                    }
                 }
-            } catch (error) {
-                updateStatus(`❌ Request failed: ${error.message}`, 'error');
-                
-                let errorDetails = `Error: ${error.message}\n\n`;
-                
-                if (error.message.includes('CORS')) {
-                    errorDetails += 'This is likely a CORS (Cross-Origin Resource Sharing) issue.\n';
-                    errorDetails += 'The server needs to include proper CORS headers to allow requests from web browsers.\n\n';
-                    errorDetails += 'Possible solutions:\n';
-                    errorDetails += '1. Configure the server to include CORS headers\n';
-                    errorDetails += '2. Use a proxy server\n';
-                    errorDetails += '3. Test from the same domain\n';
-                } else if (error.message.includes('NetworkError')) {
-                    errorDetails += 'This could be a network connectivity issue or the server might be down.\n';
-                } else if (error.message.includes('Failed to fetch')) {
-                    errorDetails += 'This could be due to:\n';
-                    errorDetails += '- CORS policy blocking the request\n';
-                    errorDetails += '- Network connectivity issues\n';
-                    errorDetails += '- Server not responding\n';
+            ];
+            
+            let lastError = null;
+            
+            for (const test of tests) {
+                try {
+                    updateStatus(`Testing: ${test.name}...`, 'info');
+                    
+                    const response = await fetch(targetUrl, test.options);
+                    
+                    if (test.options.mode === 'no-cors') {
+                        // no-cors mode returns opaque response
+                        if (response.type === 'opaque') {
+                            updateStatus('✅ No-CORS request successful (opaque response)', 'success');
+                            updateResponse(`Test: ${test.name}\nStatus: Opaque response (this is expected for no-cors)\n\nNote: You can make requests but won't be able to read the response content.`);
+                            return;
+                        }
+                    } else {
+                        if (response.ok) {
+                            const text = await response.text();
+                            updateStatus(`✅ ${test.name} successful!`, 'success');
+                            updateResponse(`Test: ${test.name}\nStatus: ${response.status} ${response.statusText}\n\nResponse:\n${text}`);
+                            return;
+                        } else {
+                            updateStatus(`❌ ${test.name} failed with status: ${response.status}`, 'error');
+                            updateResponse(`Test: ${test.name}\nStatus: ${response.status} ${response.statusText}\n\nResponse:\n${await response.text()}`);
+                            return;
+                        }
+                    }
+                } catch (error) {
+                    lastError = error;
+                    updateStatus(`❌ ${test.name} failed: ${error.message}`, 'error');
+                    continue;
                 }
+            }
+            
+            // If all tests failed, show detailed error analysis
+            if (lastError) {
+                let errorDetails = `All request methods failed. Last error: ${lastError.message}\n\n`;
+                
+                errorDetails += 'Possible causes:\n';
+                errorDetails += '1. CORS policy issues (most likely)\n';
+                errorDetails += '2. Network connectivity problems\n';
+                errorDetails += '3. Server configuration issues\n';
+                errorDetails += '4. Browser security restrictions\n\n';
+                
+                errorDetails += 'Solutions to try:\n';
+                errorDetails += '1. Use a proxy server (CORS proxy)\n';
+                errorDetails += '2. Deploy your app to the same domain\n';
+                errorDetails += '3. Use server-side requests instead\n';
+                errorDetails += '4. Configure the server with proper CORS headers\n\n';
+                
+                errorDetails += 'CORS Proxy Example:\n';
+                errorDetails += 'https://cors-anywhere.herokuapp.com/' + targetUrl;
                 
                 updateResponse(errorDetails);
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'Test GET Request';
             }
+            
+            btn.disabled = false;
+            btn.textContent = 'Test GET Request';
         }
         
         // Test connection immediately when page loads

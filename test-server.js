@@ -1,7 +1,7 @@
 const https = require('https');
 const http = require('http');
 
-const targetUrl = 'enter your catalyst url';
+const targetUrl = 'https://testsail-50034355984.development.catalystappsail.in';
 
 console.log('Testing GET request to:', targetUrl);
 console.log('='.repeat(50));

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CORS Proxy Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        pre {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .method {
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>CORS Proxy Test</h1>
+        <p>Testing different methods to access: <strong>https://testsail-50034355984.development.catalystappsail.in</strong></p>
+        
+        <div class="method">
+            <h3>Method 1: Direct Request</h3>
+            <button onclick="testDirect()">Test Direct Request</button>
+            <div id="directResult"></div>
+        </div>
+        
+        <div class="method">
+            <h3>Method 2: CORS Proxy</h3>
+            <button onclick="testProxy()">Test with CORS Proxy</button>
+            <div id="proxyResult"></div>
+        </div>
+        
+        <div class="method">
+            <h3>Method 3: JSONP (if supported)</h3>
+            <button onclick="testJSONP()">Test JSONP</button>
+            <div id="jsonpResult"></div>
+        </div>
+        
+        <div id="status"></div>
+        <div id="response"></div>
+    </div>
+
+    <script>
+        const targetUrl = '';
+        
+        function updateStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+        
+        function updateResponse(content) {
+            const responseDiv = document.getElementById('response');
+            responseDiv.innerHTML = `<h3>Response:</h3><pre>${content}</pre>`;
+        }
+        
+        function updateMethodResult(methodId, content, isSuccess = false) {
+            const resultDiv = document.getElementById(methodId);
+            const statusClass = isSuccess ? 'success' : 'error';
+            resultDiv.innerHTML = `<div class="status ${statusClass}">${content}</div>`;
+        }
+        
+        async function testDirect() {
+            updateMethodResult('directResult', 'Testing direct request...', false);
+            
+            try {
+                const response = await fetch(targetUrl, {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+                
+                if (response.ok) {
+                    const text = await response.text();
+                    updateMethodResult('directResult', '✅ Direct request successful!', true);
+                    updateResponse(`Direct Request Result:\nStatus: ${response.status}\nResponse: ${text}`);
+                } else {
+                    updateMethodResult('directResult', `❌ Direct request failed: ${response.status}`, false);
+                }
+            } catch (error) {
+                updateMethodResult('directResult', `❌ Direct request failed: ${error.message}`, false);
+            }
+        }
+        
+        async function testProxy() {
+            updateMethodResult('proxyResult', 'Testing with CORS proxy...', false);
+            
+            // Try multiple CORS proxy services
+            const proxies = [
+                'https://cors-anywhere.herokuapp.com/',
+                'https://api.allorigins.win/raw?url=',
+                'https://thingproxy.freeboard.io/fetch/'
+            ];
+            
+            for (const proxy of proxies) {
+                try {
+                    const proxyUrl = proxy + encodeURIComponent(targetUrl);
+                    updateMethodResult('proxyResult', `Testing proxy: ${proxy}...`, false);
+                    
+                    const response = await fetch(proxyUrl, {
+                        method: 'GET',
+                        mode: 'cors'
+                    });
+                    
+                    if (response.ok) {
+                        const text = await response.text();
+                        updateMethodResult('proxyResult', `✅ Proxy request successful with ${proxy}!`, true);
+                        updateResponse(`Proxy Request Result (${proxy}):\nStatus: ${response.status}\nResponse: ${text}`);
+                        return;
+                    }
+                } catch (error) {
+                    continue; // Try next proxy
+                }
+            }
+            
+            updateMethodResult('proxyResult', '❌ All proxy attempts failed', false);
+        }
+        
+        function testJSONP() {
+            updateMethodResult('jsonpResult', 'Testing JSONP...', false);
+            
+            // Create a script tag for JSONP
+            const script = document.createElement('script');
+            const callbackName = 'jsonpCallback_' + Date.now();
+            
+            // Set up global callback
+            window[callbackName] = function(data) {
+                updateMethodResult('jsonpResult', '✅ JSONP request successful!', true);
+                updateResponse(`JSONP Result:\nResponse: ${JSON.stringify(data)}`);
+                cleanup();
+            };
+            
+            // Set up error handling
+            script.onerror = function() {
+                updateMethodResult('jsonpResult', '❌ JSONP request failed (not supported)', false);
+                cleanup();
+            };
+            
+            // Set timeout
+            setTimeout(() => {
+                updateMethodResult('jsonpResult', '❌ JSONP request timed out', false);
+                cleanup();
+            }, 10000);
+            
+            // Set source and add to page
+            script.src = targetUrl + '?callback=' + callbackName;
+            document.head.appendChild(script);
+            
+            function cleanup() {
+                document.head.removeChild(script);
+                delete window[callbackName];
+            }
+        }
+        
+        // Initialize
+        window.onload = function() {
+            updateStatus('Ready to test different methods. Click the buttons above to test each approach.', 'info');
+        };
+    </script>
+</body>
+</html>
